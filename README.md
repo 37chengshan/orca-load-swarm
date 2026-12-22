@@ -16,7 +16,7 @@
 
 ---
 
-## 蜂群协作动态演示（19 秒实录）
+## 蜂群协作动态演示（17 秒 · 60fps 实录）
 
 展示真实多 Agent 蜂群流程：关系图从 3 节点自适应扩展到 21 节点（4 → 6 列）、实时群聊消息发送、跨 Agent 彗星飞线与涟漪动效、一键「藏起做完的」开关隐藏，以及「关系图」折叠/展开查看全文：
 
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/37chengshan/orca-load-swarm/releases/download/v0.2.1/swarm-demo.mp4">▶ 下载 / 查看完整高清 30fps 原视频（swarm-demo.mp4，840×1640）</a>
+  <a href="https://github.com/37chengshan/orca-load-swarm/releases/download/v0.2.1/swarm-demo.mp4">▶ 下载 / 查看完整高清 60fps 原视频（swarm-demo.mp4，840×1640）</a>
 </p>
 
 ---
