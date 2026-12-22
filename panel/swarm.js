@@ -132,6 +132,7 @@ const Swarm = (() => {
     g.addEventListener('click', () => { if (!node.dragged && !isMe(name)) show(name) })
     g.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!isMe(name)) show(name) }
+      else if (e.key === 'F2' && !isMe(name)) { e.preventDefault(); show(name); setTimeout(() => startRename(), 0) }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && !isMe(name)) { e.preventDefault(); removeNode(name) }
     })
     return node
@@ -542,8 +543,52 @@ const Swarm = (() => {
     return box
   }
 
+  let renaming = false
+  function startRename() {
+    if (!picked || renaming) return
+    const a = byName(picked) ?? all.find((x) => x.name === picked)
+    if (!a) return
+    const nameEl = $('who').querySelector('.name')
+    if (!nameEl) return
+    renaming = true
+    const input = el('input', 'rename-input')
+    input.value = a.name
+    input.maxLength = 14
+    input.setAttribute('aria-label', '修改节点名称')
+    nameEl.replaceWith(input)
+    input.focus()
+    input.select()
+    let done = false
+    const finish = async (save) => {
+      if (done) return
+      done = true
+      renaming = false
+      const next = input.value.trim()
+      if (!save || !next || next === a.name) { drawn = ''; drawDetail(); return }
+      try {
+        const res = await orca.plugin.request('rename', { id: a.id, oldName: a.name, name: next })
+        if (res?.ok) {
+          if (res.ui?.pos) saved = res.ui.pos
+          if (Array.isArray(res.agents)) all = res.agents
+          picked = res.name
+          drawn = ''
+          redraw()
+          drawDetail()
+          return
+        }
+      } catch {}
+      drawn = ''
+      drawDetail()
+    }
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); void finish(true) }
+      else if (e.key === 'Escape') { e.preventDefault(); void finish(false) }
+    }
+    input.onblur = () => void finish(true)
+  }
+
   function drawDetail() {
-    if (!picked) return
+    if (!picked || renaming) return
     $('detail').hidden = false
     $('swarm').hidden = $('msgs').hidden = $('load').hidden = true
     const a = byName(picked) ?? all.find((x) => x.name === picked)
@@ -554,8 +599,13 @@ const Swarm = (() => {
     drawn = key
     const spin = el('span', 'spin')
     spin.setAttribute('aria-label', STATE[a?.state ?? 'idle'])
-    $('who').replaceChildren(badge(a?.kind ?? ''), el('span', 'grow cut name', picked), spin)
+    const label = el('span', 'grow cut name', picked)
+    label.title = '双击改名'
+    label.ondblclick = () => startRename()
+    $('who').replaceChildren(badge(a?.kind ?? ''), label, spin)
     $('who').dataset.state = a?.state ?? 'idle'
+    $('rename-agent').hidden = !a
+    $('rename-agent').onclick = () => startRename()
     $('remove-agent').hidden = !a
     $('remove-agent').onclick = () => picked && removeNode(picked)
     const boss = a && agents.find((p) => p.id === a.parent)

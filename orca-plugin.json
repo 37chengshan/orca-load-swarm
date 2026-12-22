@@ -4,7 +4,7 @@
   "publisher": "37chengshan",
   "id": "load-swarm",
   "name": "负载与协作",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Orca 右侧栏轻量监控与多智能体协作面板：实时看温度、CPU、GPU、功耗、风扇、内存、硬盘与未关闭会话，并在关系图与群聊里实时可视化查看所有 agent 的状态与往来消息。",
   "license": "MIT",
   "repository": "https://github.com/37chengshan/orca-load-swarm",

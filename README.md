@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/37chengshan/orca-load-swarm/releases/download/v0.2.1/swarm-demo.mp4">▶ 下载 / 查看完整高清 60fps 原视频（swarm-demo.mp4，840×1640）</a>
+  <a href="https://github.com/37chengshan/orca-load-swarm/releases/latest/download/swarm-demo.mp4">▶ 下载 / 查看完整高清 60fps 原视频（swarm-demo.mp4，840×1640）</a>
 </p>
 
 ---

@@ -146,7 +146,9 @@
   .undo { padding: 4px 8px; margin-top: 4px; border: 1px solid var(--orca-border); border-radius: 7px; background: color-mix(in srgb, var(--orca-accent) 55%, transparent); font-size: 11px; }
   .undo button { color: var(--orca-foreground); font-weight: 500; }
   .detail-bar { justify-content: space-between; margin-bottom: 4px; }
+  .detail-actions { display: flex; align-items: center; gap: 10px; }
   .danger:hover { color: var(--bad); }
+  .rename-input { flex: 1; min-width: 0; font: inherit; font-weight: 600; color: var(--orca-foreground); background: transparent; border: 1px solid var(--ok); border-radius: 5px; padding: 1px 6px; outline: none; }
   @keyframes blink { 50% { opacity: .3; } }
   #stage.grid { background-image: radial-gradient(var(--orca-border) 1px, transparent 1px); background-size: 25% 25%; outline: 1px dashed var(--orca-border); border-radius: 8px; }
   .tools { gap: 10px; }
@@ -286,7 +288,10 @@
 <section id="detail" hidden>
   <div class="row detail-bar">
     <button class="link dim" id="back">← 返回</button>
-    <button class="link dim danger" id="remove-agent" hidden>删除节点</button>
+    <div class="detail-actions">
+      <button class="link dim" id="rename-agent" hidden>改名</button>
+      <button class="link dim danger" id="remove-agent" hidden>删除节点</button>
+    </div>
   </div>
   <div class="row" id="who"></div>
   <div class="dim facts" id="facts"></div>

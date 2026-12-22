@@ -13,7 +13,7 @@ const SAMPLE_MS = 3000
 type Agent = { id: string; name: string; kind: string; state: 'working' | 'waiting' | 'done'; since: number; task: string; place: string; parent?: string; doing: string; hive?: boolean; peer?: boolean; peerWith?: string[]; result?: string }
 type HostAgent = { terminalId: string | null; title: string | null; agent: string | null; state: string; stateStartedAt: number; sessionId?: string | null; task?: { title: string } | null }
 type Extra = { address?: string; paneKey?: string; parentPane?: string | null; tool: string; prompt: string; reply: string }
-type Meta = { id: string; name: string; task: string; seq: number; who?: string; kind?: string; place?: string; parent?: string; since?: number; hive?: boolean; doing?: string; result?: string }
+type Meta = { id: string; name: string; task: string; seq: number; who?: string; customName?: string; kind?: string; place?: string; parent?: string; since?: number; hive?: boolean; doing?: string; result?: string }
 type Seen = { id: string; since: number; kind: string; state: string }
 type Turn = { role: 'you' | 'agent'; text: string; at: number }
 type Msg = { id: string; at: number; from: string; to: string; type: string; subject: string; body: string }
@@ -170,8 +170,10 @@ export default function activate(orca: OrcaWorkerApi) {
     return who
   }
   const projects = new Set<string>()
-  const finished = (who: string | undefined, at?: string) => !!who && [at, ...projects].some((p) => {
+  const finished = (who: string | undefined, at?: string, since = 0) => !!who && [at, ...projects].some((p) => {
     if (!p) return false
+    const cardAt = mtime(join(p, '.hive/cards', who + '.json'))
+    if (!cardAt || (since && cardAt < since - 2000)) return false
     return readCard(p, who).state === '完工'
   })
 
@@ -212,6 +214,20 @@ export default function activate(orca: OrcaWorkerApi) {
   const saveAgents = () => writeFileSync(NAMES_FILE, JSON.stringify([...known].slice(-400)), { mode: 0o600 })
   const lastSeen = new Map<string, { agent: Agent; at: number }>()
   let dirty = false
+  let uiDirty = false
+  const migrateName = (oldName: string, newName: string) => {
+    if (!oldName || !newName || oldName === newName) return
+    for (const map of Object.values(ui.pos)) {
+      if (map && typeof map === 'object' && oldName in (map as Record<string, unknown>)) {
+        const rec = map as Record<string, unknown>
+        if (!(newName in rec)) rec[newName] = rec[oldName]
+        delete rec[oldName]
+        uiDirty = true
+      }
+    }
+    for (const [k, v] of places) if (v === oldName) places.set(k, newName)
+    namesVersion++
+  }
   let seq = Math.max(0, ...[...known.values()].map((m) => m.seq))
   const isRoleName = (name: string) => /(师|总监|监督|员|手|工|官|长|家|匠|engineer|designer|director|architect|lead|artist|writer)$/i.test(name.replace(/\s+\d+$/, ''))
   const isPlaceholderId = (id: string) => id.startsWith('folder:') || id.startsWith('identity:') || id.includes('::/')
@@ -261,8 +277,8 @@ export default function activate(orca: OrcaWorkerApi) {
           }
         } catch {}
       }
-      if (rows.some((r) => !known.has(r.id))) {
-        await enrich(8000, rows.map((r) => ({ id: r.id, since: r.a.stateStartedAt, kind: r.a.agent ?? '', state: r.a.state })))
+      if (rows.some((r) => !known.has(r.id) || (r.a.state === 'working' && known.get(r.id)?.since !== r.a.stateStartedAt))) {
+        await enrich(2000, rows.map((r) => ({ id: r.id, since: r.a.stateStartedAt, kind: r.a.agent ?? '', state: r.a.state })))
       }
       rows.sort((x, y) => Number(!!x.a.task) - Number(!!y.a.task) || Number(!!x.a.terminalId) - Number(!!y.a.terminalId))
       const used = new Set([...known.values()].filter((m) => rows.some((r) => r.id === m.id)).map((m) => m.name))
@@ -270,7 +286,10 @@ export default function activate(orca: OrcaWorkerApi) {
         const x = extras.get(id)
         const task = one(a.task?.title ?? (x?.parentPane ? x.prompt : ''), 200)
         const old = known.get(id)
-        if (old) { if (!old.task && task) { old.task = task; dirty = true } continue }
+        if (old) {
+          if (task && (!old.task || (a.task?.title && old.task !== task))) { old.task = task; dirty = true }
+          continue
+        }
         const hive = (task + ' ' + (x?.prompt ?? '')).match(/你叫「([^」]{1,14})」/)?.[1]
         const base = clip(hive ?? (task ? short(task) : used.has(w.name) && a.title ? a.title : w.name), 14)
         let name = base
@@ -289,14 +308,27 @@ export default function activate(orca: OrcaWorkerApi) {
         if (a.terminalId) places.set(a.terminalId, meta.name)
         if (x?.address) places.set(x.address, meta.name)
         const doing = x ? (state === 'working' && x.tool ? '正在用 ' + x.tool : one(state === 'working' ? x.prompt : x.reply)) : meta.task
-        const who = (meta.task + ' ' + (x?.prompt ?? '')).match(/你叫「([^」]{1,14})」/)?.[1] ?? meta.who
+        const latestWho = (x?.prompt ?? '').match(/你叫「([^」]{1,14})」/)?.[1]
+        const taskWho = meta.task.match(/你叫「([^」]{1,14})」/)?.[1]
+        const who = latestWho ?? taskWho ?? meta.who
         if (who) {
-          const title = titleOf(who, w.path)
-          if (meta.who !== who || meta.name !== title) { meta.who = who; meta.name = title; dirty = true }
-          places.set(who, title)
+          const title = meta.customName || titleOf(who, w.path)
+          if (meta.who !== who || meta.name !== title) {
+            const prevName = meta.name
+            meta.who = who
+            meta.name = title
+            if (prevName && prevName !== title) migrateName(prevName, title)
+            dirty = true
+          }
+          places.set(who, meta.name)
+        } else if (meta.customName && meta.name !== meta.customName) {
+          const prevName = meta.name
+          meta.name = meta.customName
+          migrateName(prevName, meta.name)
+          dirty = true
         }
         const identity = !!who
-        if (finished(who, w.path)) state = 'done'
+        if (state !== 'working' && finished(who, w.path, a.stateStartedAt)) state = 'done'
         const agent: Agent = { hive: identity, result: x?.reply ?? '', id, name: meta.name, kind: a.agent ?? '', state, since: a.stateStartedAt, task: meta.task, place: w.name, doing }
         if (meta.kind !== agent.kind || meta.place !== agent.place || meta.hive !== identity || meta.since !== agent.since || meta.doing !== doing) {
           meta.kind = agent.kind; meta.place = agent.place; meta.hive = identity; meta.since = agent.since; meta.doing = doing; dirty = true
@@ -324,8 +356,13 @@ export default function activate(orca: OrcaWorkerApi) {
           dirty = true
         }
         const card = readCard(t.folder, who)
-        const title = hive ? titleOf(who, t.folder) : meta.name
-        if (title !== meta.name) { meta.name = title; dirty = true }
+        const title = meta.customName || (hive ? titleOf(who, t.folder) : meta.name)
+        if (title !== meta.name) {
+          const prevName = meta.name
+          meta.name = title
+          migrateName(prevName, title)
+          dirty = true
+        }
         if (hive) places.set(who, title)
         let result = meta.result ?? ''
         if (t.done && (!result || meta.since !== t.done)) {
@@ -333,7 +370,7 @@ export default function activate(orca: OrcaWorkerApi) {
         }
         const doing = one(card.doing || card.task || meta.task)
         const since = t.done || t.started
-        const agent: Agent = { hive, result, id, name: meta.name, kind: 'gemini', state: t.done || (hive && finished(who, t.folder)) ? 'done' : 'working', since, task: meta.task, place, doing }
+        const agent: Agent = { hive, result, id, name: meta.name, kind: 'gemini', state: t.done || (hive && finished(who, t.folder, t.started)) ? 'done' : 'working', since, task: meta.task, place, doing }
         if (meta.kind !== 'gemini' || meta.place !== place || meta.hive !== hive || meta.since !== since || meta.doing !== doing || (result && meta.result !== result)) {
           meta.kind = 'gemini'; meta.place = place; meta.hive = hive; meta.since = since; meta.doing = doing; if (result) meta.result = result; if (hive && !meta.who) meta.who = who; dirty = true
         }
@@ -420,6 +457,7 @@ export default function activate(orca: OrcaWorkerApi) {
         if (meta && a.parent && meta.parent !== a.parent) { meta.parent = a.parent; dirty = true }
       }
       if (dirty) { dirty = false; saveAgents() }
+      if (uiDirty) { uiDirty = false; saveUi() }
 
       const at = (id: string) => known.get(id)!.seq
       const key = (a: Agent) => (a.parent ? at(a.parent) + at(a.id) / 1e6 : at(a.id))
@@ -453,7 +491,7 @@ export default function activate(orca: OrcaWorkerApi) {
         const brief = rawBrief.replace(/^[\s\S]*?=== TASK ===/, '').replace(/【蜂群协作】.*?同时干同一个项目。/, '').trim() || '开工'
         note('d-' + a.id, boss.name, a.name, 'prompt', a.since, brief)
       }
-      if (a.state === 'done' && before && before !== 'done') note('f-' + a.id, a.name, boss.name, 'worker_done', Date.now(), a.result || '做完了')
+      if (a.state === 'done' && before && before !== 'done') note('f-' + a.id + '-' + a.since, a.name, boss.name, 'worker_done', Date.now(), a.result || '做完了')
     }
   }
 
@@ -743,6 +781,38 @@ export default function activate(orca: OrcaWorkerApi) {
     const mode = (input as { mode?: unknown })?.mode
     if (mode !== 'auto' && mode !== 'mid' && mode !== 'max') throw new Error('invalid fan mode')
     return setFan(mode)
+  })
+
+  orca.panels.handle('rename', (input) => {
+    const rawId = clip((input as { id?: unknown })?.id, 200).trim()
+    const rawOld = clip((input as { oldName?: unknown })?.oldName, 80).trim()
+    const next = clip((input as { name?: unknown })?.name, 14).trim()
+    if (!rawId && !rawOld) throw new Error('missing node id')
+    if (!next) throw new Error('empty name')
+    const target = agents.find((a) => (rawId && a.id === rawId) || (!rawId && a.name === rawOld))
+    const id = target?.id ?? rawId
+    const meta = known.get(id)
+    if (!meta) throw new Error('unknown node')
+    const oldName = target?.name ?? meta.name
+    if (oldName === next) return JSON.parse(JSON.stringify({ ok: true, id, oldName, name: next, agents, ui }))
+    meta.name = next
+    meta.customName = next
+    if (meta.who) places.set(meta.who, next)
+    const x = extras.get(id)
+    if (x?.address) places.set(x.address, next)
+    migrateName(oldName, next)
+    for (const a of agents) {
+      if (a.id === id) a.name = next
+      if (a.peerWith?.includes(oldName)) a.peerWith = a.peerWith.map((p) => (p === oldName ? next : p))
+    }
+    for (const s of liveSessions) if (s.id === id) s.name = next
+    const seenEntry = lastSeen.get(id)
+    if (seenEntry) seenEntry.agent.name = next
+    saveAgents()
+    saveUi()
+    uiDirty = false
+    namesVersion++
+    return JSON.parse(JSON.stringify({ ok: true, id, oldName, name: next, agents, ui }))
   })
 
   orca.panels.handle('remove', (input) => {

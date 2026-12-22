@@ -157,3 +157,73 @@ test('retains closed historical hive sessions from agents.json until manually re
     rmSync(d3, { recursive: true, force: true })
   }
 })
+
+test('reopened worker shows working state even if its hive card still says 完工 from an earlier round', async () => {
+  const { mkdirSync, utimesSync } = await import('node:fs')
+  const d4 = mkdtempSync(join(tmpdir(), 'load-swarm-reopen-'))
+  const proj = join(d4, 'proj')
+  mkdirSync(join(proj, '.hive/cards'), { recursive: true })
+  const card = join(proj, '.hive/cards/拼接师.json')
+  writeFileSync(card, JSON.stringify({ id: '拼接师', state: '完工', doing: '第一轮已完工' }))
+  // Card written 10 minutes ago (earlier round)
+  const oldSec = Math.floor((Date.now() - 600000) / 1000)
+  utimesSync(card, oldSec, oldSec)
+
+  process.env.LOAD_SWARM_DIR = d4
+  process.env.LOAD_SWARM_GEMTASK = join(d4, 'gemtask')
+  process.env.LOAD_SWARM_ORCH_DB = join(d4, 'no-orch.db')
+  const startedNow = Date.now()
+  let liveState = 'working'
+  const worker = await import('./worker.ts?reopen=1')
+  const mounted = await mountWorker(worker, {
+    host: mockHost({
+      results: {
+        'workspace.list': { workspaces: [{ id: 'w1', kind: 'worktree', name: 'proj', path: proj, branch: 'main', hostId: 'local', status: { state: 'working', unread: false, terminalCount: 1, lastActivityAt: startedNow } }], truncated: false },
+        'statusBar.update': { ok: true },
+        'agents.list': () => ({
+          agents: [{ terminalId: null, title: null, agent: 'antigravity', state: liveState, stateStartedAt: startedNow, sessionId: 's-reopen', task: { title: '【蜂群协作】你叫「拼接师」' } }]
+        })
+      }
+    })
+  })
+  try {
+    let snap: any
+    for (let i = 0; i < 20; i++) {
+      snap = await mounted.request('snapshot', { view: 'swarm', version: -1 })
+      if (snap.agents.some((a: any) => a.id === 's-reopen')) break
+      await new Promise((r) => setTimeout(r, 150))
+    }
+    const reopened = snap.agents.find((a: any) => a.id === 's-reopen')
+    assert.ok(reopened)
+    assert.equal(reopened.state, 'working')
+    assert.equal(snap.sessions.working, 1)
+
+    // Once the worker writes a fresh 完工 card AFTER this round started and stops working, it becomes done.
+    liveState = 'waiting'
+    writeFileSync(card, JSON.stringify({ id: '拼接师', state: '完工', doing: '第二轮已完工' }))
+    await new Promise((r) => setTimeout(r, 2700))
+    const snapDone = await mounted.request('snapshot', { view: 'swarm', version: -1 }) as any
+    assert.equal(snapDone.agents.find((a: any) => a.id === 's-reopen')?.state, 'done')
+
+    // Manual rename persists to agents.json and migrates saved position in ui.json.
+    await mounted.request('ui', { pos: { '*@2': { '拼接师': [2, 2] } } })
+    const renamed = await mounted.request('rename', { id: 's-reopen', oldName: '拼接师', name: '桥梁师' }) as any
+    assert.equal(renamed.ok, true)
+    assert.equal(renamed.name, '桥梁师')
+    const savedAgents = JSON.parse(readFileSync(join(d4, 'agents.json'), 'utf8')) as [string, { name: string; customName?: string }][]
+    const entry = savedAgents.find(([id]) => id === 's-reopen')?.[1]
+    assert.equal(entry?.name, '桥梁师')
+    assert.equal(entry?.customName, '桥梁师')
+    const savedUi = JSON.parse(readFileSync(join(d4, 'ui.json'), 'utf8')) as any
+    assert.deepEqual(savedUi.pos['*@2']['桥梁师'], [2, 2])
+    assert.equal('拼接师' in savedUi.pos['*@2'], false)
+
+    // After another scan tick, the custom name stays intact.
+    await new Promise((r) => setTimeout(r, 2700))
+    const snapAfter = await mounted.request('snapshot', { view: 'swarm', version: -1 }) as any
+    assert.equal(snapAfter.agents.find((a: any) => a.id === 's-reopen')?.name, '桥梁师')
+  } finally {
+    worker.deactivate()
+    rmSync(d4, { recursive: true, force: true })
+  }
+})
