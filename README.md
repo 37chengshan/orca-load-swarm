@@ -1,8 +1,32 @@
-# 负载与协作 (Orca Load & Swarm)
+<p align="center">
+  <img src="./images/icon.png" width="96" height="96" alt="负载与协作插件图标" />
+</p>
 
-一款轻量级的 [Orca](https://onorca.dev) 右侧栏插件：实时查看本机硬件负载（温度 / CPU / 显卡 / 功耗 / 内存 / 硬盘余量与总量）、直接控风扇、查看当前活跃与未关闭的 Agent 会话，并在同一面板内可视化多 Agent 协作关系图与实时消息流。
+<h1 align="center">负载与协作 (Orca Load &amp; Swarm)</h1>
 
-> **Lightweight Orca right-sidebar plugin** for macOS hardware monitoring (temperature, CPU, GPU, power draw, memory, disk free/total, fan control), live open-session overview, and real-time multi-agent swarm topology & message feed. Zero npm dependencies, no build step.
+<p align="center">
+  一款轻量级的 <a href="https://onorca.dev">Orca</a> 右侧栏插件：实时查看本机硬件负载（温度 / CPU / 显卡 / 功耗 / 风扇 / 内存 / 硬盘余量与总量）、当前未关闭的 Agent 会话，以及多 Agent 协作关系图与实时消息飞线。
+</p>
+
+<p align="center">
+  <img src="./images/cover.png" width="100%" alt="负载与协作面板总览" />
+</p>
+
+> **Lightweight Orca right-sidebar plugin** for macOS hardware monitoring (temperature, CPU, GPU, power draw, fan control, memory, disk free/total), live open-session overview, and real-time multi-agent swarm topology & message feed. Zero npm dependencies, no build step.
+
+---
+
+## 蜂群协作动态演示（19 秒实录）
+
+展示真实多 Agent 蜂群流程：关系图从 3 节点自适应扩展到 21 节点（4 → 6 列）、实时群聊消息发送、跨 Agent 彗星飞线与涟漪动效、一键「藏起做完的」开关隐藏，以及「关系图」折叠/展开查看全文：
+
+<p align="center">
+  <img src="./images/swarm-demo.gif" width="380" alt="蜂群关系图生成、消息飞线动画与开关隐藏演示" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/37chengshan/orca-load-swarm/releases/download/v0.2.1/swarm-demo.mp4">▶ 下载 / 查看完整高清 30fps 原视频（swarm-demo.mp4，840×1640）</a>
+</p>
 
 ---
 

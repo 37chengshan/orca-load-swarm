@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#161719" stroke="#2d3036" stroke-width="4"/>
+  <!-- Shared orthogonal trunk connecting coordinator to 3 swarm nodes -->
+  <path d="M128 84 V116 M68 148 V124 Q68 116 76 116 H180 Q188 116 188 124 V148 M128 116 V148"
+        stroke="#4f8a62" stroke-opacity="0.72" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 10"/>
+  <!-- Subtle comet pulse traveling down the trunk -->
+  <circle cx="128" cy="108" r="5" fill="#d9ad55"/>
+  <circle cx="128" cy="96" r="3" fill="#d9ad55" fill-opacity="0.55"/>
+  <!-- Top coordinator node -->
+  <circle cx="128" cy="64" r="24" fill="#1e2024" stroke="#d9ad55" stroke-width="4"/>
+  <circle cx="128" cy="64" r="8" fill="#e8e9eb"/>
+  <!-- Left worker node (working arc) -->
+  <circle cx="68" cy="164" r="20" fill="#1e2024" stroke="#35383f" stroke-width="3.5"/>
+  <path d="M51 154 A20 20 0 0 1 85 154" stroke="#7dbd90" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="68" cy="164" r="6" fill="#e8e9eb"/>
+  <!-- Center worker node (active) -->
+  <circle cx="128" cy="164" r="20" fill="#1e2024" stroke="#7dbd90" stroke-width="3.5"/>
+  <circle cx="128" cy="164" r="6" fill="#7dbd90"/>
+  <!-- Right worker node (done check) -->
+  <circle cx="188" cy="164" r="20" fill="#1e2024" stroke="#35383f" stroke-width="3.5"/>
+  <path d="M180 164 L185.5 169.5 L196.5 158.5" stroke="#7dbd90" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bottom minimal hardware load meter bar -->
+  <rect x="64" y="206" width="128" height="8" rx="4" fill="#272a30"/>
+  <rect x="64" y="206" width="82" height="8" rx="4" fill="#7dbd90"/>
+</svg>
