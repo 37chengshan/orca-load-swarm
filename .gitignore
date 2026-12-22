@@ -1,0 +1,8 @@
+.orca/
+.claude/
+docs/
+checks/结果/
+checks/picked.png
+checks/主流程.json
+node_modules/
+.DS_Store
